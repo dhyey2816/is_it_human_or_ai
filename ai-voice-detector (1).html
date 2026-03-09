@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Content & Voice Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --border: #e2e6ef;
+    --accent: #6357e8;
+    --accent-light: #ede9ff;
+    --text: #0f1117;
+    --muted: #6b7280;
+    --radius: 14px;
+  }
+
+  body.dark {
+    --bg: #0f1117;
+    --surface: #1a1d2e;
+    --border: #2a2d3e;
+    --accent: #7c6ff7;
+    --accent-light: #1e1a3a;
+    --text: #e8eaf6;
+    --muted: #8b92a9;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    color: var(--text);
+    transition: background 0.3s, color 0.3s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .brand-wrap { display: flex; align-items: center; gap: 10px; }
+
+  .brand-icon {
+    width: 38px; height: 38px;
+    background: var(--accent-light);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent);
+    transition: background 0.3s;
+  }
+
+  .brand-title { font-size: 15px; font-weight: 700; }
+  .brand-sub   { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  /* Dark mode toggle pill */
+  .dm-toggle {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 6px 12px 6px 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+    user-select: none;
+  }
+  .dm-toggle:hover { color: var(--text); border-color: var(--accent); }
+
+  .toggle-pill {
+    width: 34px; height: 18px;
+    background: var(--border);
+    border-radius: 99px;
+    position: relative;
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+  .toggle-pill::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 12px; height: 12px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.25s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  body.dark .toggle-pill { background: var(--accent); }
+  body.dark .toggle-pill::after { transform: translateX(16px); }
+
+  /* ── Main content ── */
+  .content { width: 100%; max-width: 860px; }
+
+  /* ── Stat Cards ── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-size: 26px; font-weight: 700; transition: color 0.3s; }
+
+  .stat-icon {
+    width: 32px; height: 32px;
+    background: var(--accent-light);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .stat-card.ai    .stat-value { color: #e53e3e; }
+  .stat-card.human .stat-value { color: #38a169; }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .tab-bar {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 4px;
+    background: var(--bg);
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  .tab-content { padding: 24px; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .section-label { font-size: 13.5px; font-weight: 600; margin-bottom: 12px; }
+
+  textarea {
+    width: 100%;
+    height: 130px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s, background 0.3s, color 0.3s;
+  }
+  textarea:focus { border-color: var(--accent); }
+
+  .char-count { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .input-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+  }
+
+  .upload-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: none; border: none;
+    font-size: 13px; color: var(--muted);
+    cursor: pointer; font-family: inherit;
+    font-weight: 500; padding: 0;
+    transition: color 0.15s;
+  }
+  .upload-btn:hover { color: var(--accent); }
+  #audioFile { display: none; }
+
+  .analyze-btn {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--accent);
+    color: white; border: none;
+    padding: 11px 22px; border-radius: 9px;
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.2s, transform 0.1s;
+  }
+  .analyze-btn:hover   { filter: brightness(1.1); }
+  .analyze-btn:active  { transform: scale(0.97); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .progress-wrap {
+    height: 4px; background: var(--border);
+    border-radius: 99px; margin-top: 16px;
+    overflow: hidden; opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .progress-wrap.visible { opacity: 1; }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), #a78bfa);
+    border-radius: 99px; transition: width 0.5s ease;
+  }
+
+  .result-area {
+    margin-top: 18px;
+    background: var(--bg);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+    border: 1px solid var(--border);
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .result-area .result-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.5; }
+
+  .result-populated {
+    margin-top: 18px; padding: 20px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .result-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 14px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; margin-bottom: 14px;
+  }
+  .badge-ai    { background: #fff0f0; color: #c53030; }
+  .badge-human { background: #f0fff4; color: #276749; }
+  body.dark .badge-ai    { background: #2a0a0a; color: #fc8181; }
+  body.dark .badge-human { background: #0a2a0a; color: #68d391; }
+
+  .result-detail { font-size: 13px; color: var(--muted); line-height: 1.9; }
+
+  pre {
+    background: #1a1d2e; color: #a9b1d6;
+    border-radius: 10px; padding: 18px;
+    font-size: 13px; overflow-x: auto; line-height: 1.7;
+  }
+  .json-key { color: #7dcfff; }
+  .json-str { color: #9ece6a; }
+  .json-num { color: #ff9e64; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white; border-radius: 50%;
+    animation: spin 0.7s linear infinite; display: none;
+  }
+  .analyzing .spinner  { display: block; }
+  .analyzing .mic-icon { display: none; }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-icon">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">AI Content &amp; Voice Detector</div>
+        <div class="brand-sub">Powered by JSON Model Analysis</div>
+      </div>
+    </div>
+
+    <button class="dm-toggle" onclick="toggleDark()">
+      <div class="toggle-pill"></div>
+      <span id="dmLabel">Dark Mode</span>
+    </button>
+  </div>
+
+  <div class="content">
+
+    <div class="stat-row">
+      <div class="stat-card" id="cardConfidence">
+        <div>
+          <div class="stat-label">Confidence Score</div>
+          <div class="stat-value" id="statConfidence">0.0%</div>
+        </div>
+        <div class="stat-icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div>
+          <div class="stat-label">Classification</div>
+          <div class="stat-value" id="statClass" style="font-size:18px;padding-top:4px;">N/A</div>
+        </div>
+        <div class="stat-icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div>
+          <div class="stat-label">Language Detected</div>
+          <div class="stat-value" id="statLang" style="font-size:18px;padding-top:4px;">N/A</div>
+        </div>
+        <div class="stat-icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab('detection', this)">Detection</div>
+        <div class="tab" onclick="switchTab('json', this)">JSON Response</div>
+      </div>
+
+      <div class="tab-content">
+
+        <div class="tab-pane active" id="tab-detection">
+          <div class="section-label">Audio Input (Base64 Encoded)</div>
+          <textarea id="base64Input" placeholder="Paste base64-encoded MP3 audio here..." oninput="updateCharCount()"></textarea>
+          <div class="char-count">Character count: <span id="charCount">0</span></div>
+
+          <div class="input-footer">
+            <button class="upload-btn" onclick="document.getElementById('audioFile').click()">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              Upload Audio File
+            </button>
+            <input type="file" id="audioFile" accept="audio/*" onchange="handleFile(event)">
+            <button class="analyze-btn" id="analyzeBtn" onclick="analyzeVoice()">
+              <span class="mic-icon">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+              </span>
+              <div class="spinner"></div>
+              Analyze Voice
+            </button>
+          </div>
+
+          <div class="progress-wrap" id="progressWrap">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+
+          <div id="resultArea" class="result-area">
+            <div class="result-icon">ⓘ</div>
+            No classification yet. Submit audio to analyze.
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-json">
+          <pre id="jsonOutput">No classification yet.</pre>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  function toggleDark() {
+    const isDark = document.body.classList.toggle('dark');
+    document.getElementById('dmLabel').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+  }
+
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+  }
+
+  function updateCharCount() {
+    document.getElementById('charCount').textContent =
+      document.getElementById('base64Input').value.length;
+  }
+
+  function handleFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.getElementById('base64Input').value = reader.result.split(',')[1];
+      updateCharCount();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setProgress(pct) {
+    const wrap = document.getElementById('progressWrap');
+    const fill = document.getElementById('progressFill');
+    wrap.classList.add('visible');
+    fill.style.width = pct + '%';
+    if (pct >= 100) setTimeout(() => { wrap.classList.remove('visible'); fill.style.width = '0%'; }, 800);
+  }
+
+  function formatJson(obj) {
+    return JSON.stringify(obj, null, 2)
+      .replace(/("([^"]+)")\s*:/g, '<span class="json-key">"$2"</span>:')
+      .replace(/:\s*("([^"]*)")/g, ': <span class="json-str">"$2"</span>')
+      .replace(/:\s*(\d+\.?\d*)/g, ': <span class="json-num">$1</span>');
+  }
+
+  async function analyzeVoice() {
+    const base64 = document.getElementById('base64Input').value.trim();
+    if (!base64) { alert('Please paste base64 audio or upload a file.'); return; }
+
+    const btn = document.getElementById('analyzeBtn');
+    btn.disabled = true;
+    btn.classList.add('analyzing');
+    setProgress(30);
+
+    try {
+      setProgress(55);
+      const response = await fetch('http://127.0.0.1:8000/api/voice-detection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audioFormat: 'mp3', audioBase64: base64 })
+      });
+      setProgress(85);
+      const result = await response.json();
+      setProgress(100);
+
+      const score = (result.confidenceScore * 100).toFixed(2) + '%';
+      document.getElementById('statConfidence').textContent = score;
+      document.getElementById('statClass').textContent = result.classification || 'N/A';
+      document.getElementById('statLang').textContent = result.language || 'N/A';
+
+      const isAI = result.classification === 'AI_GENERATED';
+      const card = document.getElementById('cardConfidence');
+      card.classList.remove('ai', 'human');
+      card.classList.add(isAI ? 'ai' : 'human');
+
+      const badge = isAI
+        ? `<span class="result-badge badge-ai">🤖 AI Generated</span>`
+        : `<span class="result-badge badge-human">✅ Human Voice</span>`;
+
+      const ra = document.getElementById('resultArea');
+      ra.className = 'result-populated';
+      ra.innerHTML = `${badge}
+        <div class="result-detail">
+          <strong>Confidence:</strong> ${score}<br>
+          <strong>Language:</strong> ${result.language || 'Unknown'}<br>
+          <strong>Status:</strong> ${result.status || 'success'}
+        </div>`;
+
+      document.getElementById('jsonOutput').innerHTML = formatJson(result);
+
+    } catch (err) {
+      setProgress(0);
+      const ra = document.getElementById('resultArea');
+      ra.className = 'result-area';
+      ra.innerHTML = `<div class="result-icon" style="opacity:1">⚠️</div>
+        <div style="color:#e53e3e;font-weight:600">Connection error</div>
+        <div style="margin-top:6px;font-size:12px">Could not reach the API at 127.0.0.1:8000.<br>Make sure your backend server is running.</div>`;
+      document.getElementById('jsonOutput').innerHTML = `<span style="color:#fc8181">Error: ${err.message}</span>`;
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('analyzing');
+    }
+  }
+</script>
+</body>
+</html>
